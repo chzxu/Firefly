@@ -7,7 +7,7 @@ category: 运维案例分析
 draft: false
 ---
 
-> **运维案例分析**（共 3 篇）　[01 磁盘写满](/posts/ops-cases/01-disk-fill-baseline/)　·　[02 空间不释放](/posts/ops-cases/02-deleted-but-space-held/)　·　[03 端口占用](/posts/ops-cases/03-port-already-in-use/)
+> **运维案例分析**（共 4 篇）　[01 磁盘写满](/posts/ops-cases/01-disk-fill-baseline/)　·　[02 空间不释放](/posts/ops-cases/02-deleted-but-space-held/)　·　[03 端口占用](/posts/ops-cases/03-port-already-in-use/)　·　[总结](/posts/ops-cases/summary-cases-1-5/)
 
 > 在排查真正的故障之前，先建立一个**对照基线**：正常情况下，"文件变大 → 使用率上升 →
 > 删除文件 → 使用率回落"这条链路是完整的。案例 02 的异常，就是拿它比出来的。

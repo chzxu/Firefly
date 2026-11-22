@@ -7,7 +7,7 @@ category: 运维案例分析
 draft: false
 ---
 
-> **运维案例分析**（共 3 篇）　[01 磁盘写满](/posts/ops-cases/01-disk-fill-baseline/)　·　[02 空间不释放](/posts/ops-cases/02-deleted-but-space-held/)　·　[03 端口占用](/posts/ops-cases/03-port-already-in-use/)
+> **运维案例分析**（共 4 篇）　[01 磁盘写满](/posts/ops-cases/01-disk-fill-baseline/)　·　[02 空间不释放](/posts/ops-cases/02-deleted-but-space-held/)　·　[03 端口占用](/posts/ops-cases/03-port-already-in-use/)　·　[总结](/posts/ops-cases/summary-cases-1-5/)
 
 > 说明：以下输出为实测结果的归一化版本（按 40G 根分区缩放），**增量与回路量与实测一致**，
 > 进程信息中的用户名已替换为 `<user>`。
