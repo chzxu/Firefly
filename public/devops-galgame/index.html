@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>机房物语：云端筑梦录 — DevOps &amp; K8s 像素风 Galgame</title>
+  <link rel="preload" as="image" href="assets/bg/bg_garage.png" fetchpriority="high">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/portraits.css">
+  <link rel="stylesheet" href="css/office.css">
+  <link rel="stylesheet" href="css/minigames.css">
+  <link rel="stylesheet" href="css/bgm.css">
+</head>
+<body data-phase="title">
+  <!-- Toast notification layer (Achievements, Combos, Rewards) -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <!-- Custom Glossary Term Tooltip Popover (JS positioned, NOT popover API) -->
+  <div class="term-popover" id="term-popover" hidden role="dialog" aria-label="术语解释">
+    <div class="term-pop-head">
+      <strong id="term-pop-title">术语</strong>
+      <button type="button" class="term-pop-close" id="term-pop-close" aria-label="关闭术语解释">✕</button>
+    </div>
+    <p class="term-pop-short" id="term-pop-short"></p>
+    <p class="term-pop-long" id="term-pop-long"></p>
+  </div>
+
+  <div class="game-shell" id="game-shell">
+    <!-- ==================== TOP PIXEL HUD ==================== -->
+    <header class="hud-bar" aria-label="机房状态栏">
+      <div class="hud-left">
+        <span class="pixel-pill day-pill" id="hud-day">DAY 1 · 傍晚</span>
+        <span class="pixel-pill room-pill" id="hud-room">出租屋小机房</span>
+        <div class="hp-meter" aria-label="生命值">
+          <span class="meter-label">HP</span>
+          <div class="hp-hearts" id="hud-hearts" role="img" aria-label="当前血量 10 / 10"></div>
+          <span class="hp-text" id="hud-hp-text">10/10</span>
+        </div>
+        <span class="pixel-pill shield-pill" id="hud-shield" hidden>⚡护盾×0</span>
+      </div>
+
+      <div class="hud-center">
+        <div class="money-box" aria-live="polite" title="当前可用资金">
+          <span class="coin-dot" aria-hidden="true">¥</span>
+          <span class="money-val" id="hud-money">0</span>
+          <span class="bonus-tag" id="hud-bonus" hidden>+0%</span>
+        </div>
+        <span class="pixel-pill combo-pill" id="hud-combo" hidden title="连续一次命中次数">🔥 0连</span>
+        <div class="company-meter" id="hud-company" title="公司成长进度（通过工单、事故与小游戏赚取经验 XP）">
+          <span class="company-label" id="hud-company-label">🏢 Lv.1 出租屋工作室</span>
+          <progress id="hud-company-xp" value="0" max="800"></progress>
+        </div>
+        <div class="progress-wrap" aria-label="主线总进度">
+          <span class="progress-label" id="hud-progress-label">0/522</span>
+          <progress id="hud-progress" value="0" max="522"></progress>
+        </div>
+      </div>
+
+      <nav class="hud-actions" aria-label="游戏功能菜单">
+        <button type="button" class="pixel-btn btn-emerald" id="btn-open-office" title="办公室工位互动" aria-label="办公室">🏢<span class="btn-label"> 办公室</span></button>
+        <button type="button" class="pixel-btn btn-emerald bounty-nav-btn" id="btn-open-bounty" title="每日运维委托悬赏" aria-label="每日委托">📋<span class="btn-label"> 委托</span><span class="bounty-dot" id="bounty-dot" hidden aria-hidden="true"></span></button>
+        <button type="button" class="pixel-btn btn-amber" id="btn-open-shop" title="机房商店与背包" aria-label="商店">🛒<span class="btn-label"> 商店</span></button>
+        <button type="button" class="pixel-btn btn-cyan" id="btn-open-crew" title="伙伴档案与 2D 立绘" aria-label="伙伴">👥<span class="btn-label"> 伙伴</span></button>
+        <button type="button" class="pixel-btn btn-rose bounty-nav-btn" id="btn-open-cg" title="全员 48 幕好感羁绊 CG 相册" aria-label="CG相册">🖼️<span class="btn-label"> CG</span><span class="bounty-dot" id="cg-new-dot" hidden aria-hidden="true"></span></button>
+        <button type="button" class="pixel-btn btn-violet" id="btn-open-codex" title="命令图鉴、错题本、能力雷达与词典" aria-label="图鉴">📟<span class="btn-label"> 图鉴</span></button>
+        <button type="button" class="pixel-btn btn-amber" id="btn-open-ach" title="成就系统" aria-label="成就">🏆<span class="btn-label"> 成就</span></button>
+        <button type="button" class="pixel-btn btn-slate" id="btn-open-map" title="36章路线与自由跳章" aria-label="章节">🗺️<span class="btn-label"> 章节</span></button>
+        <button type="button" class="pixel-btn btn-cyan" id="btn-open-bgm" title="打开 8-Bit 音乐点唱机（10 首 3 分钟循环 BGM）" aria-label="8-Bit 音乐点唱机"><span class="bgm-note-icon" aria-hidden="true">🎵</span><span class="bgm-eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="btn-label"> BGM</span></button>
+        <button type="button" class="pixel-btn btn-cyan" id="btn-toggle-art" aria-pressed="false" title="切换舞台角色：像素小人 / 2D 精绘立绘">👾 像素</button>
+        <button type="button" class="pixel-btn btn-slate" id="btn-open-settings" title="新手模式/进阶模式与存档设置" aria-label="设置">⚙️</button>
+        <button type="button" class="pixel-btn btn-icon" id="btn-toggle-sfx" aria-pressed="true" title="开关8-bit音效" aria-label="切换8-bit音效">🔊</button>
+      </nav>
+    </header>
+
+    <!-- ==================== MAIN STAGE ==================== -->
+    <main class="stage-main" id="stage-main">
+      <!-- View 1: Galgame / Combat Stage -->
+      <div class="scene-viewport" id="scene-viewport">
+        <img
+          id="scene-bg"
+          class="scene-bg"
+          src="assets/bg/bg_garage.png"
+          alt="像素风机房场景背景"
+          width="1280"
+          height="720"
+          fetchpriority="high"
+        >
+        <div class="scene-time-tint" aria-hidden="true"></div>
+        <div class="scanline-overlay" aria-hidden="true"></div>
+        <div class="scene-lamps-layer" aria-hidden="true"></div>
+        <canvas id="stage-fx-canvas" class="stage-fx-canvas" width="960" height="540" aria-hidden="true"></canvas>
+
+        <!-- Installed Hardware Badges Strip -->
+        <ul class="rack-upgrades" id="rack-upgrades" aria-label="已安装机房设施"></ul>
+
+        <!-- Floating Combat / Reward Popups -->
+        <div class="float-layer" id="float-layer" aria-live="polite"></div>
+
+        <!-- Character Sprites Layer (Clickable -> Opens HD 2D Portrait Studio!) -->
+        <div class="sprite-stage">
+          <figure class="sprite-slot companion-slot" id="companion-slot" hidden>
+            <div class="sprite-bubble" id="companion-bubble" hidden></div>
+            <div class="sprite-card-frame">
+              <span class="sprite-expr-chip" id="companion-expr-chip">😊 平时</span>
+              <img
+                id="companion-img"
+                class="char-sprite clickable-sprite"
+                src="assets/chars/mikan_normal.png"
+                alt="陪同伙伴像素立绘（点击互动）"
+                width="256"
+                height="256"
+              >
+              <span class="sprite-nameplate" id="companion-tag">橘子</span>
+            </div>
+          </figure>
+          <figure class="sprite-slot active-slot" id="active-slot">
+            <div class="sprite-bubble" id="speaker-bubble" hidden></div>
+            <div class="sprite-card-frame">
+              <span class="sprite-expr-chip" id="active-expr-chip">😊 平时</span>
+              <img
+                id="speaker-img"
+                class="char-sprite clickable-sprite"
+                src="assets/chars/linxi_normal.png"
+                alt="主讲角色像素立绘（点击互动）"
+                width="256"
+                height="256"
+              >
+              <span class="sprite-nameplate" id="active-tag">林夕</span>
+              <span class="sprite-click-cue">💬 点我互动 / 赏立绘</span>
+            </div>
+          </figure>
+        </div>
+
+        <!-- Quick Character Interaction Menu (Opens on Stage Sprite Click) -->
+        <div class="stage-char-menu" id="stage-char-menu" hidden role="menu" aria-label="角色快捷互动菜单"></div>
+        <button type="button" class="stage-restore-ui" id="btn-restore-ui" hidden>👁️ 纯净赏景模式 · 点击任意处或按 [H] 恢复界面</button>
+
+        <!-- Right Side Mission & Live Terminal Panel -->
+        <aside class="mission-panel" id="mission-panel" aria-label="当前任务与终端回显">
+          <div class="panel-header">
+            <span class="dot red" aria-hidden="true"></span>
+            <span class="dot yellow" aria-hidden="true"></span>
+            <span class="dot green" aria-hidden="true"></span>
+            <span class="panel-title" id="terminal-title">ops-terminal :: ready</span>
+            <span class="boss-timer-pill" id="boss-timer-pill" hidden>⏱ 90s</span>
+            <button type="button" class="pixel-btn btn-xs btn-slate panel-collapse-btn" id="btn-toggle-term" title="收起或展开右侧任务终端，畅赏 2D 立绘">收起 ▾</button>
+          </div>
+          <div class="mission-meta">
+            <span class="module-chip" id="mission-module">序章 · 入职第一天</span>
+            <span class="diff-chip" id="diff-chip">难度 ★☆☆</span>
+            <span class="retry-chip" id="retry-indicator">重选机会：1/1</span>
+          </div>
+          <h2 class="mission-task" id="mission-task">准备启动出租屋第一台机房</h2>
+          <pre class="terminal-screen" id="terminal-screen" role="region" aria-label="模拟终端输出" tabindex="0"><code id="terminal-code">$ uname -a
+Linux cloud-garage-01 6.8.0-generic x86_64 GNU/Linux
+[SYSTEM] Waiting for operator command...</code></pre>
+          <div class="panel-refs" id="panel-refs" hidden></div>
+        </aside>
+
+        <!-- View 2: Interactive Dynamic Office Stage (16:9 Pixel-Locked + Walking AI + Day/Night Sky + Side Portals) -->
+        <section class="office-viewport" id="office-viewport" hidden aria-label="公司办公室互动界面">
+          <div class="office-top-bar">
+            <div class="office-clock-group">
+              <span class="office-clock-pill" id="office-clock-pill">🌇 DAY 1 · 18:00 黄昏（橘色晚霞）</span>
+              <span class="office-lights-pill" id="office-lights-pill" hidden>💡 已开灯</span>
+              <button type="button" class="pixel-btn btn-xs btn-slate" id="btn-office-cycle-time" title="切换预览早/中/晚/深夜工作室窗外天色">⏭ 切换时段</button>
+              <button type="button" class="pixel-btn btn-xs btn-cyan" id="btn-office-switch-room" title="在主办公区与独立机房之间切换">🖥️ 独立机房 ▶</button>
+            </div>
+            <div class="office-live-feed" id="office-live-feed">✨ 伙伴们正在工作室自由活动…</div>
+          </div>
+          <aside class="room-rail room-rail-left" id="room-rail-left" aria-label="左侧区域指示"></aside>
+          <div class="office-stage-frame" id="office-stage-frame">
+            <img id="office-bg-img" class="office-layer-bg" src="assets/office/office_studio_bg.png" alt="办公室背景" width="1280" height="720">
+            <canvas id="office-fx-canvas" class="office-layer-fx" width="320" height="180" aria-hidden="true"></canvas>
+            <div class="office-chars-layer" id="office-chars-layer"></div>
+            <img id="office-desks-img" class="office-layer-desks" src="assets/office/office_studio_desks.png" alt="" width="1280" height="720">
+            <div class="office-furn-layer" id="office-furn-layer"></div>
+            <div class="office-overlay-layer" id="office-overlay-layer"></div>
+            <div class="office-bubbles-layer" id="office-bubbles-layer" aria-hidden="true"></div>
+          </div>
+          <aside class="room-rail room-rail-right" id="room-rail-right" aria-label="右侧区域指示"></aside>
+          <div class="office-action-popover" id="office-action-popover" hidden></div>
+        </section>
+
+        <!-- Offline Chrome Dino Incident Banner (shown on net-down incident intro) -->
+        <section class="offline-banner" id="offline-banner" hidden aria-label="断网故障模拟屏">
+          <div class="offline-card">
+            <div class="offline-dino-mark" aria-hidden="true">🦖</div>
+            <h2>未连接到互联网</h2>
+            <p class="offline-code">ERR_INTERNET_DISCONNECTED</p>
+            <p class="offline-sub">机房公网出口突然断了！小周正盯着那只像素小恐龙跃跃欲试……</p>
+            <div class="offline-btns" id="offline-btns"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TITLE SCREEN OVERLAY ==================== -->
+        <section class="title-overlay" id="title-overlay" aria-labelledby="game-title">
+          <div class="title-card">
+            <div class="title-kicker">PIXEL DEVOPS &amp; CLOUD-NATIVE GALGAME · 36 CHAPTERS · 500+ LABS EDITION</div>
+            <h1 id="game-title" class="game-title">机房物语：云端筑梦录</h1>
+            <p class="title-subtitle">
+              从一间二手铁架出租屋起步，与 <strong>7 位鲜活同事 + 金主王总</strong> 共同打造云原生科技公司！
+              全 <strong>36 章（500+ 道真实企业工单 + 小白讲堂）</strong>，覆盖 <strong>Linux/内核 → TCP抓包/防火墙 → Nginx/MySQL/Redis/Kafka → Docker → K8s 全栈 → GitOps/可观测/混沌工程</strong>。
+            </p>
+
+            <div class="title-cast" aria-label="主要登场角色预览（点击可赏 2D 立绘）">
+              <button type="button" class="cast-mini" data-char="linxi" style="--accent: #3de0a8" title="点击欣赏林夕 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/linxi_2d.webp" alt="林夕" width="768" height="1024">
+                <span>林夕</span><small>Linux/网络</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="mikan" style="--accent: #fbbf24" title="点击欣赏橘子 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/mikan_2d.webp" alt="橘子" width="768" height="1024">
+                <span>橘子</span><small>财务/后勤</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="chenmo" style="--accent: #f57c2a" title="点击欣赏陈默 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/chenmo_2d.webp" alt="陈默" width="768" height="1024">
+                <span>陈默</span><small>DevOps/CI</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="xiaozhou" style="--accent: #94a3b8" title="点击欣赏小周 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/xiaozhou_2d.webp" alt="小周" width="768" height="1024">
+                <span>小周</span><small>运维实习生</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="aoi" style="--accent: #38bdf8" title="点击欣赏蓝鲸·葵 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/aoi_2d.webp" alt="蓝鲸葵" width="768" height="1024">
+                <span>蓝鲸·葵</span><small>Docker/K8s</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="suqing" style="--accent: #fb7185" title="点击欣赏苏晴 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/suqing_2d.webp" alt="苏晴" width="768" height="1024">
+                <span>苏晴</span><small>产品经理</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="moli" style="--accent: #a855f7" title="点击欣赏墨璃 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/moli_2d.webp" alt="墨璃" width="768" height="1024">
+                <span>墨璃</span><small>监控/安全</small>
+              </button>
+              <button type="button" class="cast-mini" data-char="wangzong" style="--accent: #ef4444" title="点击欣赏王总 2D 立绘与档案">
+                <img class="art-hd" src="assets/portraits/wangzong_2d.webp" alt="王总" width="768" height="1024">
+                <span>王总</span><small>甲方客户</small>
+              </button>
+            </div>
+
+            <ul class="rules-strip">
+              <li>🖼️ <strong>全员 2D 精绘立绘</strong>（点击角色可鉴赏互动）</li>
+              <li>⌨️ 支持<strong>手敲终端盲打</strong> (+50%) + 错题复训</li>
+              <li>🏢 <strong>动态走动工作室</strong> + 每日悬赏 + 32 种事故</li>
+              <li>🎮 <strong>11 款运维小游戏</strong> + 10 首 8-Bit BGM</li>
+            </ul>
+
+            <div class="title-btns">
+              <button type="button" class="pixel-btn btn-emerald btn-lg" id="btn-start-new">▶ 从零开始入职</button>
+              <button type="button" class="pixel-btn btn-amber btn-lg" id="btn-continue" hidden>🔄 继续上次存档</button>
+              <button type="button" class="pixel-btn btn-cyan btn-lg" id="btn-title-map">🗺️ 36 章自由试玩</button>
+              <button type="button" class="pixel-btn btn-rose btn-lg" id="btn-title-cg">🖼️ 羁绊 CG 相册 (48幕)</button>
+              <button type="button" class="pixel-btn btn-violet btn-lg" id="btn-title-bgm">🎵 试听 8-Bit BGM (10首)</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== BOTTOM GALGAME DIALOGUE & COMMAND BOX ==================== -->
+      <section class="dialogue-dock" id="dialogue-dock" aria-label="剧情对话与指令选择区">
+        <div class="dialogue-header">
+          <div class="speaker-badge" id="speaker-badge">
+            <span class="speaker-name" id="speaker-name">橘子</span>
+            <span class="speaker-role" id="speaker-role">机房大管家</span>
+          </div>
+          <div class="bond-mini" id="speaker-bond" hidden>
+            ♥ 羁绊 <span id="speaker-bond-val">10</span>
+          </div>
+          <button type="button" class="pixel-btn btn-xs btn-cyan" id="btn-open-teach-mini" hidden>📘 小白讲堂</button>
+          <button type="button" class="pixel-btn btn-xs btn-slate" id="btn-toggle-cli" hidden>⌨️ 手敲盲打 (+50%)</button>
+          <button type="button" class="pixel-btn btn-xs btn-amber" id="btn-use-hint" hidden>💡 提示 (<span id="hint-count-text">0</span>)</button>
+          <div class="gal-tools-group" role="group" aria-label="Galgame 快捷工具">
+            <button type="button" class="pixel-btn btn-xs btn-slate" id="btn-gal-backlog" title="查看近期剧情与头顶气泡回顾">📜 回顾</button>
+            <button type="button" class="pixel-btn btn-xs btn-slate" id="btn-gal-hideui" title="隐藏对话框欣赏立绘（快捷键 H）">👁️ 赏景</button>
+            <button type="button" class="pixel-btn btn-xs btn-rose" id="btn-gal-cg" title="打开全员好感羁绊 CG 相册">🖼️ CG</button>
+          </div>
+          <div class="step-badge" id="step-badge">准备开始</div>
+        </div>
+
+        <div class="dialogue-body">
+          <p class="scenario-line" id="scenario-line" hidden></p>
+          <p class="dialogue-text" id="dialogue-text">点击「从零开始入职」开启你的云端机房物语。</p>
+
+          <!-- Beginner Teach Card (shown before choices in Beginner Mode) -->
+          <div class="teach-card" id="teach-card" hidden>
+            <div class="teach-head">
+              <strong id="teach-title">📘 小白讲堂</strong>
+              <button type="button" class="pixel-btn btn-emerald btn-xs" id="btn-teach-ready">我懂了，去答题 ▶</button>
+            </div>
+            <p class="teach-body" id="teach-body"></p>
+          </div>
+
+          <!-- Hint & Wrong-Answer Pitfall Warning -->
+          <div class="hint-banner" id="hint-banner" hidden role="alert">
+            <strong class="hint-title" id="hint-title">⚠️ 指令踩坑！</strong>
+            <p class="hint-msg" id="hint-msg"></p>
+          </div>
+
+          <!-- Correct/Rescue Explanation Card -->
+          <div class="explain-banner" id="explain-banner" hidden>
+            <div class="explain-head">
+              <strong id="explain-title">✅ 指令执行成功！</strong>
+              <code class="explain-cmd" id="explain-cmd"></code>
+              <button type="button" class="pixel-btn btn-xs btn-slate" id="btn-copy-cmd" title="复制正确命令">📋 复制</button>
+            </div>
+            <p class="explain-text" id="explain-text"></p>
+            <div class="explain-anatomy" id="explain-anatomy" hidden></div>
+          </div>
+        </div>
+
+        <!-- Optional CLI Typing Challenge Mode -->
+        <div class="cli-input-box" id="cli-input-box" hidden>
+          <div class="cli-prompt-row">
+            <span class="cli-ps1">ops@cloud:~$</span>
+            <input type="text" class="cli-input" id="cli-input" placeholder="盲打输入完整命令（按 Enter 提交，成功奖金 +50%）…" autocomplete="off" spellcheck="false" aria-label="终端命令行输入">
+            <button type="button" class="pixel-btn btn-emerald btn-xs" id="cli-submit">▶ 执行</button>
+            <button type="button" class="pixel-btn btn-cyan btn-xs" id="cli-hint-btn">🔍 提示</button>
+            <button type="button" class="pixel-btn btn-slate btn-xs" id="cli-fallback-btn">🖱️ 四选一</button>
+          </div>
+          <div class="cli-feedback" id="cli-feedback" hidden></div>
+        </div>
+
+        <!-- Command Choice Grid -->
+        <div class="choices-grid" id="choices-grid" hidden></div>
+
+        <!-- Footer Action Bar -->
+        <div class="dialogue-footer" id="dialogue-footer">
+          <span class="key-hint" id="key-hint">快捷键：[1-4] 选指令 · [Enter/空格] 继续 · 点击立绘或蓝色术语可互动</span>
+          <div class="footer-btns">
+            <button type="button" class="pixel-btn btn-violet" id="btn-open-arcade" hidden>🎮 小游戏厅</button>
+            <button type="button" class="pixel-btn btn-amber" id="btn-office-start-day" hidden>💻 坐上工位接今日工单 ▶</button>
+            <button type="button" class="pixel-btn btn-emerald" id="btn-office-resume" hidden>↩️ 返回当前工单</button>
+            <button type="button" class="pixel-btn btn-amber" id="btn-intermission-shop" hidden>🛒 逛逛商店</button>
+            <button type="button" class="pixel-btn btn-emerald" id="btn-next" hidden>继续 ▶</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL 1: 商店与背包 ==================== -->
+  <dialog id="shop-dialog" class="pixel-dialog" closedby="any" aria-labelledby="shop-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="shop-title">🛒 橘子的机房补给 &amp; 采购站</h1>
+        <p class="dialog-sub">真实平价补给回血、硬件永久增收、家具直接摆进办公室，还有伙伴礼物！</p>
+      </div>
+      <div class="dialog-head-right">
+        <span class="pixel-pill money-pill">余额 ¥<strong id="shop-money">0</strong></span>
+        <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+      </div>
+    </div>
+    <div class="dialog-tabs" id="shop-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="consumable">☕ 补给</button>
+      <button type="button" class="tab-btn" data-tab="tool">💡 工具</button>
+      <button type="button" class="tab-btn" data-tab="hardware">🖥️ 硬件</button>
+      <button type="button" class="tab-btn" data-tab="furniture">🪴 家具</button>
+      <button type="button" class="tab-btn" data-tab="gift">🎁 礼物</button>
+      <button type="button" class="tab-btn" data-tab="bag">🎒 我的背包</button>
+    </div>
+    <div class="shop-status-msg" id="shop-msg" aria-live="polite"></div>
+    <div class="dialog-scroll" id="shop-scroll-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 2: 伙伴羁绊 ==================== -->
+  <dialog id="crew-dialog" class="pixel-dialog" closedby="any" aria-labelledby="crew-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="crew-title">👥 团队伙伴档案 &amp; 羁绊互动</h1>
+        <p class="dialog-sub">答题、聊天、送礼都能升级羁绊！好感度 ≥40 每章赠送 1 次免费提示。</p>
+      </div>
+      <div class="dialog-head-right">
+        <span class="pixel-pill" id="gift-bag-pill">礼物库存：0</span>
+        <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+      </div>
+    </div>
+    <div class="crew-reaction-bar" id="crew-reaction" hidden aria-live="polite"></div>
+    <div class="dialog-scroll">
+      <div class="crew-grid" id="crew-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 3: 命令图鉴 + 术语词典 + 学习资源 ==================== -->
+  <dialog id="codex-dialog" class="pixel-dialog" closedby="any" aria-labelledby="codex-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="codex-title">📟 运维宝典（命令图鉴 · 术语词典 · 开源教程）</h1>
+        <p class="dialog-sub">通关解锁命令自动归档，零基础小白也能随时对照 GitHub 经典开源教程巩固。</p>
+      </div>
+      <div class="dialog-head-right">
+        <span class="pixel-pill" id="codex-count">已收录 0 / 522</span>
+        <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+      </div>
+    </div>
+    <div class="dialog-tabs" id="codex-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="cmds">💻 已解命令</button>
+      <button type="button" class="tab-btn" data-tab="cheats">📝 章节速查表</button>
+      <button type="button" class="tab-btn" data-tab="glossary">📖 术语词典</button>
+      <button type="button" class="tab-btn" data-tab="mistakes">📕 错题本</button>
+      <button type="button" class="tab-btn" data-tab="radar">📊 能力雷达</button>
+      <button type="button" class="tab-btn" data-tab="resources">🌐 GitHub 教程墙</button>
+    </div>
+    <div class="dialog-scroll" id="codex-scroll-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 4: 36 章路线图 ==================== -->
+  <dialog id="map-dialog" class="pixel-dialog" closedby="any" aria-labelledby="map-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="map-title">🗺️ 36 章云端成长路线图（500+ 道实战工单 · 自由跳章）</h1>
+        <p class="dialog-sub">覆盖零基础入门到内核排障、TCP抓包、MySQL/Redis/Kafka、Docker、K8s高阶、可观测与 FinOps 全链路。</p>
+      </div>
+      <div class="dialog-head-right">
+        <button type="button" class="pixel-btn btn-amber btn-xs" id="btn-map-drill" title="随机抽取当前进度已解锁的一起突发事故演练">⚡ 突发故障演练</button>
+        <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+      </div>
+    </div>
+    <div class="dialog-tabs" id="map-tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-range="all">🌐 全部 36 章</button>
+      <button type="button" class="tab-btn" data-range="base">🐧 Linux与网络 (0-5)</button>
+      <button type="button" class="tab-btn" data-range="mid">🗄️ 自动化与中间件 (6-10)</button>
+      <button type="button" class="tab-btn" data-range="k8s">🐳 Docker与K8s (11-16)</button>
+      <button type="button" class="tab-btn" data-range="ops">⚙️ CI/CD与P0实战 (17-21)</button>
+      <button type="button" class="tab-btn" data-range="pro">🔥 深度大师篇 (22-35)</button>
+    </div>
+    <div class="dialog-scroll">
+      <div class="chapter-map-grid" id="chapter-map-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 4B: 伙伴多分支深入聊天小剧场 ==================== -->
+  <dialog id="story-dialog" class="pixel-dialog story-dialog" closedby="any" aria-labelledby="story-title">
+    <div class="dialog-head">
+      <h1 id="story-title">💌 伙伴专属羁绊小剧场</h1>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll" id="story-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 5: 成就列表 ==================== -->
+  <dialog id="ach-dialog" class="pixel-dialog" closedby="any" aria-labelledby="ach-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="ach-title">🏆 机房生涯成就墙</h1>
+        <p class="dialog-sub" id="ach-sub">已解锁 0 / 57 项成就</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll">
+      <div class="ach-grid" id="ach-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 6: 设置面板 ==================== -->
+  <dialog id="settings-dialog" class="pixel-dialog ending-dialog" closedby="any" aria-labelledby="settings-title">
+    <div class="dialog-head">
+      <h1 id="settings-title">⚙️ 游戏设置 &amp; 难度模式</h1>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll" id="settings-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 7: 小游戏大厅 & 小游戏宿主机 ==================== -->
+  <dialog id="arcade-dialog" class="pixel-dialog" closedby="any" aria-labelledby="arcade-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="arcade-title">🎮 机房解压小游戏厅（边玩边学运维）</h1>
+        <p class="dialog-sub" id="arcade-sub">每日享有 3 次（含沙发加成）带奖金游玩机会，之后可无限免费练习！</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll">
+      <div class="arcade-grid" id="arcade-grid"></div>
+    </div>
+  </dialog>
+
+  <dialog id="minigame-dialog" class="pixel-dialog minigame-dialog" closedby="none" aria-labelledby="mg-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="mg-title">🎮 小游戏</h1>
+        <p class="dialog-sub" id="mg-sub">准备就绪</p>
+      </div>
+      <div class="dialog-head-right">
+        <span class="pixel-pill" id="mg-plays-pill">今日奖励次数：3</span>
+        <button type="button" class="pixel-btn btn-rose" id="mg-exit-btn">✕ 退出小游戏</button>
+      </div>
+    </div>
+    <div class="mg-mount" id="mg-mount"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 8: 8-Bit 音乐点唱机 ==================== -->
+  <dialog id="bgm-dialog" class="pixel-dialog bgm-dialog" closedby="any" aria-labelledby="bgm-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="bgm-title">🎵 机房 8-Bit 芯片音乐点唱机（10 首 × 3 分钟循环）</h1>
+        <p class="dialog-sub">纯浏览器 Web Audio 实时芯片合成 · 含 #01 致敬棉花糖《Alone》风原创 Future 8-Bit · 支持单曲/连播循环与 WAV 导出</p>
+      </div>
+      <div class="dialog-head-right">
+        <button type="button" class="pixel-btn btn-amber bgm-cake-btn" id="bgm-secret-cake-btn" title="12·06 神秘生日彩蛋 · 点我或在点唱机里键入 1206 试试！" aria-label="12月6日隐藏生日彩蛋曲">🎂 12·06</button>
+        <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+      </div>
+    </div>
+    <div class="dialog-scroll">
+      <section class="bgm-deck" id="bgm-deck" aria-label="正在播放">
+        <div class="bgm-deck-top">
+          <div class="bgm-now-info">
+            <div class="bgm-now-kicker">
+              <span>NOW PLAYING · 8-BIT SYNTH DECK</span>
+              <span class="bgm-section-badge" id="bgm-section-badge">段落 1/27 · INTRO</span>
+            </div>
+            <h2 class="bgm-now-title" id="bgm-now-title">#01 Alone in the Server Room</h2>
+            <p class="bgm-now-sub" id="bgm-now-sub">孤灯机房 · 致敬棉花糖风 Future 8-Bit</p>
+            <div class="bgm-now-meta" id="bgm-now-meta"></div>
+          </div>
+          <div class="bgm-viz-wrap">
+            <canvas id="bgm-viz" width="280" height="76" aria-label="实时 8-Bit 音频频谱"></canvas>
+          </div>
+        </div>
+
+        <div class="bgm-seek-row">
+          <span id="bgm-cur-time">00:00</span>
+          <input type="range" class="bgm-range" id="bgm-seek" min="0" max="182" value="0" step="1" aria-label="播放进度">
+          <span id="bgm-tot-time">03:02</span>
+        </div>
+
+        <div class="bgm-controls">
+          <button type="button" class="pixel-btn btn-slate" id="bgm-prev-btn" aria-label="上一首">⏮ 上一首</button>
+          <button type="button" class="pixel-btn btn-emerald" id="bgm-play-btn">▶ 播放</button>
+          <button type="button" class="pixel-btn btn-slate" id="bgm-next-btn" aria-label="下一首">⏭ 下一首</button>
+          <button type="button" class="pixel-btn btn-amber" id="bgm-loop-btn" aria-pressed="true">🔂 单曲循环</button>
+          <button type="button" class="pixel-btn btn-slate" id="bgm-autoscene-btn" aria-pressed="false" title="开启后将按章节、办公室或突发事故自动切换对应曲目">🎬 随场景切歌：关</button>
+          <label class="bgm-vol-wrap">
+            <span>🔊</span>
+            <input type="range" class="bgm-range" id="bgm-vol" min="0" max="1" step="0.05" value="0.65" aria-label="BGM 音量">
+            <span id="bgm-vol-val">65%</span>
+          </label>
+        </div>
+
+        <div class="bgm-export-bar">
+          <span class="bgm-export-status" id="bgm-export-status">💡 提示：可拖拽进度条试听高潮 Drop，或点右侧按钮把整首 3 分钟 BGM 导出为本地 WAV！</span>
+          <button type="button" class="pixel-btn btn-xs btn-violet" id="bgm-export-wav">💾 导出本曲 WAV</button>
+        </div>
+      </section>
+
+      <div class="bgm-list-head">
+        <span>📀 10 首原创 3 分钟 Chiptune 曲库（点击切歌，再次点击暂停）</span>
+        <span>全部支持无缝循环</span>
+      </div>
+      <div class="bgm-track-list" id="bgm-track-list"></div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 9: 每日日结 / 宕机急救 / 通关结算 ==================== -->
+  <dialog id="ending-dialog" class="pixel-dialog ending-dialog" closedby="none" aria-labelledby="ending-title">
+    <div class="dialog-head">
+      <h1 id="ending-title">📊 结算面板</h1>
+    </div>
+    <div class="ending-body" id="ending-body"></div>
+    <div class="ending-actions" id="ending-actions"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 10: 2D 高清立绘鉴赏与角色档案室 ==================== -->
+  <dialog id="portrait-dialog" class="pixel-dialog portrait-dialog" closedby="any" aria-labelledby="portrait-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="portrait-title">🖼️ 2D 角色立绘鉴赏 &amp; 档案室</h1>
+        <p class="dialog-sub">点击立绘可轻戳互动 · 支持表情切换、全屏赏析、快捷送礼与直达羁绊小剧场</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll portrait-scroll" id="portrait-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 11: 每日运维委托悬赏板 ==================== -->
+  <dialog id="bounty-dialog" class="pixel-dialog bounty-dialog" closedby="any" aria-labelledby="bounty-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="bounty-title">📋 每日运维委托悬赏板</h1>
+        <p class="dialog-sub" id="bounty-sub">完成今日实战目标即可额外领取经费、经验与应急道具！</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll" id="bounty-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 11: Galgame 对话回顾 (Backlog) ==================== -->
+  <dialog id="backlog-dialog" class="pixel-dialog" closedby="any" aria-labelledby="backlog-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="backlog-title">📜 剧情与气泡对话回顾 (Backlog)</h1>
+        <p class="dialog-sub">最近 60 条台词、人物头顶气泡与互动吐槽记录</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll backlog-scroll" id="backlog-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 12: 好感羁绊 CG 相册 ==================== -->
+  <dialog id="cg-gallery-dialog" class="pixel-dialog cg-gallery-dialog" closedby="any" aria-labelledby="cg-gallery-title">
+    <div class="dialog-head">
+      <div>
+        <h1 id="cg-gallery-title">🖼️ 全员羁绊 CG 相册 · 分支路线</h1>
+        <p class="dialog-sub" id="cg-gallery-sub">全员分阶段羁绊 CG · 提升好感自动解锁</p>
+      </div>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 关闭</button></form>
+    </div>
+    <div class="dialog-scroll" id="cg-gallery-body"></div>
+  </dialog>
+
+  <!-- ==================== MODAL 13: CG 互动演出鉴赏舞台 ==================== -->
+  <dialog id="cg-viewer-dialog" class="pixel-dialog cg-viewer-dialog" closedby="any" aria-labelledby="cg-viewer-title">
+    <div class="dialog-head">
+      <h1 id="cg-viewer-title">🌸 羁绊 CG 回忆剧场</h1>
+      <form method="dialog"><button type="submit" class="pixel-btn btn-slate" autofocus>✕ 退出剧场</button></form>
+    </div>
+    <div class="cg-viewer-mount" id="cg-viewer-mount"></div>
+  </dialog>
+
+  <!-- ==================== SCRIPTS (file:// safe, strict order, no ES modules) ==================== -->
+  <script src="content/characters.js"></script>
+  <script src="content/items.js"></script>
+  <script src="content/glossary.js"></script>
+  <script src="content/glossary-extra.js"></script>
+  <script src="content/achievements.js"></script>
+  <script src="content/resources.js"></script>
+  <script src="content/cg-events.js"></script>
+  <script src="content/cg-events-extra.js"></script>
+  <script src="content/office.js"></script>
+  <script src="content/talk.js"></script>
+  <script src="content/talk-extra.js"></script>
+  <script src="content/incidents.js"></script>
+  <script src="content/incidents-extra.js"></script>
+  <script src="content/minigame-data.js"></script>
+  <script src="content/minigame-data-extra.js"></script>
+  <script src="content/bgm-tracks.js"></script>
+
+  <script src="content/chapters/ch00.js"></script>
+  <script src="content/chapters/ch01.js"></script>
+  <script src="content/chapters/ch02.js"></script>
+  <script src="content/chapters/ch03.js"></script>
+  <script src="content/chapters/ch04.js"></script>
+  <script src="content/chapters/ch05.js"></script>
+  <script src="content/chapters/ch06.js"></script>
+  <script src="content/chapters/ch07.js"></script>
+  <script src="content/chapters/ch08.js"></script>
+  <script src="content/chapters/ch09.js"></script>
+  <script src="content/chapters/ch10.js"></script>
+  <script src="content/chapters/ch11.js"></script>
+  <script src="content/chapters/ch12.js"></script>
+  <script src="content/chapters/ch13.js"></script>
+  <script src="content/chapters/ch14.js"></script>
+  <script src="content/chapters/ch15.js"></script>
+  <script src="content/chapters/ch16.js"></script>
+  <script src="content/chapters/ch17.js"></script>
+  <script src="content/chapters/ch18.js"></script>
+  <script src="content/chapters/ch19.js"></script>
+  <script src="content/chapters/ch20.js"></script>
+  <script src="content/chapters/ch21.js"></script>
+  <script src="content/chapters/expand_ch00_05.js"></script>
+  <script src="content/chapters/expand_ch06_11.js"></script>
+  <script src="content/chapters/expand_ch12_16.js"></script>
+  <script src="content/chapters/expand_ch17_21.js"></script>
+  <script src="content/chapters/ch22.js"></script>
+  <script src="content/chapters/ch23.js"></script>
+  <script src="content/chapters/ch24.js"></script>
+  <script src="content/chapters/ch25.js"></script>
+  <script src="content/chapters/ch26.js"></script>
+  <script src="content/chapters/ch27.js"></script>
+  <script src="content/chapters/ch28.js"></script>
+  <script src="content/chapters/ch29.js"></script>
+  <script src="content/chapters/ch30.js"></script>
+  <script src="content/chapters/ch31.js"></script>
+  <script src="content/chapters/ch32.js"></script>
+  <script src="content/chapters/ch33.js"></script>
+  <script src="content/chapters/ch34.js"></script>
+  <script src="content/chapters/ch35.js"></script>
+
+  <script src="js/core.js"></script>
+  <script src="js/bounties.js"></script>
+  <script src="js/portrait.js"></script>
+  <script src="js/cg.js"></script>
+  <script src="js/bgm.js"></script>
+  <script src="js/minigames/registry.js"></script>
+  <script src="js/minigames/dino.js"></script>
+  <script src="js/minigames/osi.js"></script>
+  <script src="js/minigames/typing.js"></script>
+  <script src="js/minigames/memory.js"></script>
+  <script src="js/minigames/loghunt.js"></script>
+  <script src="js/minigames/scheduler.js"></script>
+  <script src="js/minigames/portquiz.js"></script>
+  <script src="js/minigames/chmod.js"></script>
+  <script src="js/minigames/yamlfix.js"></script>
+  <script src="js/minigames/cidr.js"></script>
+  <script src="js/minigames/k8striage.js"></script>
+  <script src="js/stage.js"></script>
+  <script src="js/dialogs.js"></script>
+  <script src="js/office.js"></script>
+  <script src="js/incidents.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,792 @@
+/* ============================================================================
+ * 办公室全景视图 & 16:9 像素锁定动态工作室（自主走动 · 昼夜天窗 · 防错位）
+ * ============================================================================ */
+
+.office-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: #0c1021;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: stretch;
+}
+
+/* 16:9 aspect-locked inner canvas so desks, windows, furniture & walkers NEVER drift! */
+.office-stage-frame {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  inline-size: min(100%, calc(100% * 16 / 9));
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  container-type: size;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px #2b3863;
+  background: #101529;
+}
+
+/* Make the frame fit tightly when viewport is wider than 16:9 (e.g. 1024x576 stage strip) */
+@supports (aspect-ratio: 16 / 9) {
+  .office-stage-frame {
+    block-size: 100%;
+    inline-size: auto;
+    max-inline-size: 100%;
+  }
+}
+
+/* Side-margin Portal Rails (replace empty black pillarboxes with room switch portals + telemetry!) */
+.room-rail {
+  height: 100%;
+  padding: 46px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.room-rail-left {
+  grid-column: 1;
+}
+
+.room-rail-right {
+  grid-column: 3;
+}
+
+.room-portal-card {
+  width: 100%;
+  text-align: left;
+  padding: 12px 11px;
+  background: linear-gradient(160deg, #131c38 0%, #1b284e 100%);
+  border: 2px solid #38bdf8;
+  box-shadow: 0 4px 0 #070b18;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #f8fafc;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.room-portal-card:hover,
+.room-portal-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: #fbbf24;
+  box-shadow: 0 6px 0 #070b18, 0 0 14px rgba(56, 189, 248, 0.36);
+}
+
+.room-portal-card.is-locked {
+  border-style: dashed;
+  border-color: #475569;
+  background: rgba(15, 22, 42, 0.85);
+  color: #cbd5e1;
+}
+
+.room-portal-card.is-locked:hover {
+  border-color: #94a3b8;
+  box-shadow: 0 4px 0 #070b18;
+}
+
+.room-portal-arrow {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde68a;
+  letter-spacing: 0.3px;
+}
+
+.room-portal-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.room-portal-sub {
+  font-size: 11.5px;
+  color: #bae6fd;
+  line-height: 1.4;
+}
+
+.room-portal-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block-start: 2px;
+}
+
+.rail-roster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(11, 16, 34, 0.9);
+  border: 1px solid var(--pill-col, #647bb8);
+  color: #f1f5f9;
+}
+
+.room-status-card {
+  padding: 10px 11px;
+  background: rgba(16, 22, 44, 0.92);
+  border: 2px solid #2b3863;
+  box-shadow: 0 3px 0 #070b18;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.room-status-card strong {
+  color: #7dd3fc;
+  font-size: 12.5px;
+}
+
+.room-status-line {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.office-layer-bg,
+.office-layer-fx,
+.office-layer-desks {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.office-layer-bg { z-index: 1; }
+.office-layer-fx { z-index: 2; }
+/* No z-index on chars-layer so seated entities (z=4) sit behind desks (z=5) while walkers (z=8+) walk in front! */
+.office-chars-layer { position: absolute; inset: 0; pointer-events: none; }
+.office-layer-desks { z-index: 5; }
+.office-overlay-layer { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.office-furn-layer { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+/* Dedicated top bubble layer ABOVE desks (z=5), overlays (z=6), furniture (z=7) and walkers (z=8..12)! */
+.office-bubbles-layer { position: absolute; inset: 0; z-index: 22; pointer-events: none; }
+
+/* Top floating live time & activity HUD bar inside office */
+.office-top-bar {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-start: 8px;
+  inset-inline-end: 8px;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.office-clock-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.office-clock-pill {
+  padding: 2px 8px;
+  background: rgba(11, 16, 34, 0.88);
+  border: 2px solid #41558c;
+  color: #fde68a;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+.office-lights-pill {
+  padding: 2px 7px;
+  background: rgba(66, 48, 8, 0.92);
+  border: 2px solid #facc15;
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.office-live-feed {
+  padding: 4px 10px;
+  background: rgba(11, 16, 34, 0.92);
+  border: 2px solid #3b5998;
+  color: #e0f2fe;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  max-inline-size: min(58%, 520px);
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* ==================== AUTONOMOUS WALKING / WORKING PIXEL CHARACTERS ==================== */
+.office-entity {
+  position: absolute;
+  transform: translate(-50%, -92%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  will-change: left, top;
+}
+
+.office-entity:hover .entity-sprite-wrap,
+.office-entity:focus-visible .entity-sprite-wrap {
+  filter: drop-shadow(0 0 6px var(--ent-accent, #38bdf8)) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.6));
+}
+
+.entity-sprite-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55));
+}
+
+.office-entity img {
+  block-size: clamp(36px, 19cqh, 82px);
+  inline-size: auto;
+  display: block;
+  transition: transform 0.12s steps(2);
+}
+
+.office-entity.facing-left img {
+  transform: scaleX(-1);
+}
+
+.office-entity.is-walking .entity-sprite-wrap {
+  animation: office-walk-bob 0.34s steps(2) infinite;
+}
+
+.office-entity.is-working .entity-sprite-wrap {
+  animation: office-type-bob 1.8s steps(2) infinite;
+}
+
+.office-entity.is-visiting .entity-sprite-wrap {
+  animation: office-visit-sway 1.4s steps(2) infinite;
+}
+
+.entity-shadow {
+  inline-size: clamp(22px, 10cqh, 42px);
+  block-size: clamp(5px, 2.2cqh, 9px);
+  margin-block-start: -4px;
+  background: rgba(5, 8, 18, 0.52);
+  border-radius: 50%;
+}
+
+.entity-name-tag {
+  margin-block-start: 1px;
+  padding: 0 4px;
+  font-size: clamp(8.5px, 2.8cqh, 10px);
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(12, 16, 32, 0.92);
+  border: 1px solid var(--ent-accent, #647bb8);
+  color: #f8fafc;
+  line-height: 1.3;
+}
+
+/* Seated workers already have a desk nameplate; show floating name tag only while walking/visiting! */
+.office-entity.is-working .entity-name-tag,
+.office-entity.is-working .entity-shadow {
+  display: none;
+}
+
+.office-bubble-node {
+  position: absolute;
+  display: none;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  z-index: 22;
+}
+
+.office-bubble-node.is-visible,
+.office-bubble-node.is-hakimi {
+  display: block;
+}
+
+.office-bubble-node .entity-bubble {
+  display: block;
+  position: relative;
+  inset: auto;
+  transform: none;
+  padding: 4px 8px;
+  font-size: clamp(9.5px, 2.7cqh, 11px);
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  inline-size: max-content;
+  max-inline-size: clamp(148px, 42cqw, 250px);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: rgba(254, 252, 232, 0.97);
+  color: #1e1b2e;
+  border: 2px solid #0f172a;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+
+.office-bubble-node .entity-bubble::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-block-start-color: #0f172a;
+}
+
+.entity-bubble.is-chat {
+  background: rgba(224, 242, 254, 0.97);
+  border-color: #0284c7;
+  color: #0c2340;
+}
+
+.entity-bubble.is-drink {
+  background: rgba(254, 243, 199, 0.97);
+  border-color: #d97706;
+  color: #451a03;
+}
+
+.entity-bubble.is-cat {
+  background: rgba(255, 247, 237, 0.97);
+  border-color: #f59e0b;
+  color: #431407;
+}
+
+/* Offset left/right encounter bubbles slightly so side-by-side speakers never collide! */
+.office-bubble-node.slot-left {
+  transform: translate(-64%, -100%);
+}
+
+.office-bubble-node.slot-right {
+  transform: translate(-36%, calc(-100% - 22px));
+}
+
+/* Edge-clamped bubble positioning so full multi-line text never clips near side walls! */
+.office-bubble-node.bubble-left-edge {
+  transform: translate(-8%, -100%);
+}
+
+.office-bubble-node.bubble-right-edge {
+  transform: translate(-92%, -100%);
+}
+
+.office-bubble-node.slot-right.bubble-right-edge {
+  transform: translate(-92%, calc(-100% - 24px));
+}
+
+/* ==================== MASCOT CAT: HAKIMI (哈基米) ==================== */
+.office-hakimi {
+  position: absolute;
+  transform: translate(-50%, -88%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  will-change: left, top;
+}
+
+.office-hakimi:hover .hakimi-sprite-wrap,
+.office-hakimi:focus-visible .hakimi-sprite-wrap {
+  filter: drop-shadow(0 0 7px #fbbf24) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55));
+}
+
+.hakimi-sprite-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55));
+}
+
+.office-hakimi img {
+  block-size: clamp(28px, 14.5cqh, 58px);
+  inline-size: auto;
+  display: block;
+  image-rendering: pixelated;
+  transition: transform 0.1s steps(2);
+}
+
+.office-hakimi.facing-left img {
+  transform: scaleX(-1);
+}
+
+.office-hakimi.is-walking .hakimi-sprite-wrap {
+  animation: office-walk-bob 0.3s steps(2) infinite;
+}
+
+.office-hakimi.is-napping .hakimi-sprite-wrap {
+  animation: hakimi-breathe 2.4s ease-in-out infinite;
+}
+
+.hakimi-name-tag {
+  margin-block-start: 1px;
+  padding: 0 4px;
+  font-size: clamp(8px, 2.5cqh, 9.5px);
+  font-weight: 800;
+  white-space: nowrap;
+  background: linear-gradient(90deg, rgba(49, 46, 129, 0.94) 0%, rgba(120, 53, 15, 0.94) 100%);
+  border: 1px solid #fbbf24;
+  color: #fef3c7;
+  line-height: 1.3;
+}
+
+.office-hakimi .entity-bubble {
+  display: block;
+  z-index: 26;
+}
+
+@keyframes hakimi-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.95) translateY(1px); }
+}
+
+.office-sitter.is-player {
+  position: absolute;
+  transform: translate(-50%, -95%);
+  inline-size: clamp(32px, 14cqh, 52px);
+  block-size: clamp(34px, 15cqh, 54px);
+  background: linear-gradient(180deg, #38bdf8 0%, #1d4ed8 100%);
+  border: 2px solid #e0f2fe;
+  box-shadow: 0 2px 0 #090b16;
+  display: grid;
+  place-items: center;
+  font-size: clamp(16px, 7cqh, 24px);
+  pointer-events: none;
+}
+
+@keyframes office-walk-bob {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes office-type-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+
+@keyframes office-visit-sway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-2px) rotate(1.5deg); }
+}
+
+/* Clickable desk hotspot & nameplates (always locked to 16:9 frame!) */
+.desk-hotspot {
+  position: absolute;
+  pointer-events: auto;
+  background: transparent;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.desk-hotspot:hover,
+.desk-hotspot:focus-visible {
+  border-color: var(--cyan);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.desk-hotspot.is-player-desk:hover {
+  border-color: var(--amber);
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.desk-nameplate {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  font-size: clamp(8.5px, 2.8cqh, 10.5px);
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(12, 16, 32, 0.92);
+  border: 1px solid var(--plate-accent, #647bb8);
+  color: #f8fafc;
+  z-index: 3;
+}
+
+.desk-nameplate.empty {
+  color: #94a3b8;
+  border-style: dashed;
+}
+
+/* Furniture items placed in office (floor contact shadow for grounded integration) */
+.office-furn-item {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 0 rgba(7, 10, 22, 0.62));
+}
+
+.office-furn-item.clickable {
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.office-furn-item.clickable:hover {
+  filter: drop-shadow(0 0 6px var(--amber)) drop-shadow(0 3px 0 rgba(7, 10, 22, 0.62));
+  transform: translateY(-2px);
+}
+
+/* Independent Server Room hardware bays */
+.hw-bay-installed {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 3px 0 rgba(4, 8, 20, 0.72));
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.hw-bay-installed img {
+  width: 100%;
+  height: auto;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.hw-bay-installed:hover,
+.hw-bay-installed:focus-visible {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 8px #38bdf8) drop-shadow(0 3px 0 rgba(4, 8, 20, 0.72));
+}
+
+.hw-bay-tag {
+  margin-block-start: -4px;
+  padding: 1px 5px;
+  font-size: clamp(7.5px, 2.3cqh, 9.5px);
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(9, 14, 30, 0.92);
+  border: 1px solid #3de0a8;
+  color: #d1fae5;
+  line-height: 1.25;
+}
+
+.hw-bay-empty {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 4px 2px;
+  min-block-size: 24px;
+  background: rgba(15, 23, 48, 0.45);
+  border: 1px dashed rgba(100, 123, 184, 0.62);
+  color: #94a3b8;
+  font-size: clamp(7.5px, 2.2cqh, 9.5px);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.hw-bay-empty:hover,
+.hw-bay-empty:focus-visible {
+  border-color: #fbbf24;
+  color: #fde68a;
+  background: rgba(30, 41, 78, 0.72);
+}
+
+/* Action Popover Menu (boundary-clamped inside office-viewport!) */
+.office-action-popover {
+  position: absolute;
+  z-index: 30;
+  min-inline-size: 215px;
+  max-inline-size: 265px;
+  padding: 10px;
+  background: rgba(14, 19, 38, 0.97);
+  border: 3px solid var(--cyan);
+  box-shadow: 0 6px 0 #050710;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.office-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block-end: 5px;
+  border-block-end: 1px solid #2e3b66;
+}
+
+.office-pop-head strong {
+  font-size: 13px;
+  color: var(--amber);
+}
+
+.office-pop-status {
+  font-size: 11px;
+  color: #93c5fd;
+  margin: -2px 0 2px;
+}
+
+.office-pop-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Deep Galgame Story Chat Modal */
+.story-dialog {
+  inline-size: min(94vw, 720px);
+}
+
+.story-stage {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  background: linear-gradient(135deg, #10172f 0%, #192246 100%);
+  border: 2px solid var(--story-accent, var(--cyan));
+}
+
+.story-portrait-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  background: #0b1022;
+  border: 2px solid var(--story-accent, var(--cyan));
+}
+
+.story-portrait-box img {
+  inline-size: 132px;
+  block-size: 176px;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border-radius: 6px;
+}
+
+.story-setup {
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  background: rgba(11, 17, 36, 0.7);
+  border-inline-start: 3px solid var(--amber);
+  font-size: 12.5px;
+  color: #fde68a;
+}
+
+.story-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #f3f6ff;
+}
+
+.story-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.story-reply-box {
+  padding: 10px 12px;
+  background: #102a24;
+  border: 2px solid var(--emerald);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.story-list-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Chrome-style Offline Incident Overlay */
+.offline-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(15, 20, 34, 0.94);
+}
+
+.offline-card {
+  max-inline-size: 520px;
+  padding: 20px;
+  background: #1b2238;
+  border: 3px solid var(--rose);
+  box-shadow: 0 8px 0 #050710;
+  text-align: center;
+}
+
+.offline-dino-mark { font-size: 46px; line-height: 1; margin-block-end: 8px; }
+.offline-card h2 { margin: 0 0 4px; color: #ffffff; font-size: 20px; }
+.offline-code { margin: 0 0 10px; font-family: var(--mono); font-size: 12px; color: #fda4af; }
+.offline-sub { margin: 0 0 14px; font-size: 13px; color: #cbd5f0; }
+.offline-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+@media (max-width: 1120px) {
+  .office-viewport {
+    grid-template-columns: 1fr;
+    place-items: center;
+  }
+  .office-stage-frame {
+    grid-column: 1;
+  }
+  .room-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .story-stage { grid-template-columns: 1fr; }
+  .office-live-feed {
+    max-inline-size: 100%;
+    font-size: 10.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-entity.is-walking .entity-sprite-wrap,
+  .office-entity.is-working .entity-sprite-wrap,
+  .office-entity.is-visiting .entity-sprite-wrap {
+    animation: none;
+  }
+}

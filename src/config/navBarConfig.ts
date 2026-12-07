@@ -28,6 +28,9 @@ const getDynamicNavBarConfig = (): NavBarConfig => {
 		// 番组计划
 		...(siteConfig.pages.bangumi ? [LinkPreset.Bangumi] : []),
 
+		// 学习游戏
+		{ name: "学习游戏", url: "/devops-galgame/", icon: "material-symbols:sports-esports" },
+
 		// 关于
 		LinkPreset.About,
 	];

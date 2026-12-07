@@ -1,0 +1,437 @@
+/* ============================================================================
+ * 《机房物语：云端筑梦录》 — 8-Bit 音乐点唱机 & 实时频谱样式
+ * ============================================================================ */
+
+/* HUD compact BGM button with live equalizer indicator */
+#btn-open-bgm {
+  position: relative;
+}
+
+#btn-open-bgm.is-playing {
+  border-color: var(--cyan);
+  background: linear-gradient(180deg, #13395a 0%, #0d243b 100%);
+  color: #e0f2fe;
+  box-shadow: 0 3px 0 #071222, 0 0 10px rgba(56, 189, 248, 0.35);
+}
+
+#btn-open-bgm .bgm-eq {
+  display: none;
+  align-items: flex-end;
+  gap: 1.5px;
+  inline-size: 10px;
+  block-size: 11px;
+  margin-inline-end: 2px;
+  vertical-align: -1px;
+}
+
+#btn-open-bgm.is-playing .bgm-eq {
+  display: inline-flex;
+}
+
+#btn-open-bgm.is-playing .bgm-note-icon {
+  display: none;
+}
+
+#btn-open-bgm .bgm-eq i {
+  display: block;
+  inline-size: 2.5px;
+  block-size: 4px;
+  background: currentColor;
+  font-style: normal;
+}
+
+#btn-open-bgm.is-playing .bgm-eq i:nth-child(1) {
+  background: #38bdf8;
+  animation: eq-bounce 0.55s steps(3) infinite;
+}
+
+#btn-open-bgm.is-playing .bgm-eq i:nth-child(2) {
+  background: #3de0a8;
+  animation: eq-bounce 0.42s steps(3) infinite 0.12s;
+}
+
+#btn-open-bgm.is-playing .bgm-eq i:nth-child(3) {
+  background: #fbbf24;
+  animation: eq-bounce 0.62s steps(3) infinite 0.24s;
+}
+
+@keyframes eq-bounce {
+  0%, 100% { block-size: 3px; }
+  50% { block-size: 11px; }
+}
+
+/* ==================== JUKEBOX DIALOG ==================== */
+.bgm-dialog {
+  inline-size: min(94vw, 900px);
+}
+
+.bgm-dialog .dialog-scroll {
+  padding: 10px 14px;
+  gap: 10px;
+}
+
+.bgm-deck {
+  --track-accent: #38bdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #0f162d 0%, #172042 60%, #121833 100%);
+  border: 2px solid var(--track-accent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 4px 0 #050710;
+}
+
+.bgm-deck-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 12px;
+  align-items: center;
+}
+
+.bgm-now-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.bgm-now-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--track-accent);
+  letter-spacing: 0.04em;
+}
+
+.bgm-section-badge {
+  padding: 1px 6px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid var(--track-accent);
+  color: #e0f2fe;
+}
+
+.bgm-now-title {
+  margin: 0;
+  font-size: 18px;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.bgm-now-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: #b7c5eb;
+}
+
+.bgm-now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block-start: 2px;
+}
+
+.bgm-tag {
+  padding: 2px 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  background: #0d1326;
+  border: 1px solid #394a7a;
+  color: #d6e4ff;
+}
+
+.bgm-tag-scene {
+  border-color: var(--track-accent);
+  color: #bae6fd;
+}
+
+.bgm-viz-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px;
+  background: #070b16;
+  border: 2px solid #2d3d68;
+}
+
+#bgm-viz {
+  display: block;
+  inline-size: 100%;
+  block-size: 76px;
+  image-rendering: pixelated;
+}
+
+/* Progress scrubber */
+.bgm-seek-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #cbd5f5;
+}
+
+.bgm-seek-row span:last-child {
+  text-align: end;
+}
+
+.bgm-range {
+  inline-size: 100%;
+  accent-color: var(--track-accent, #38bdf8);
+  cursor: pointer;
+  margin: 0;
+}
+
+/* Transport & controls row */
+.bgm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.bgm-vol-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding: 3px 8px;
+  background: #0d1326;
+  border: 2px solid #303f6b;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #dbe7ff;
+}
+
+.bgm-vol-wrap .bgm-range {
+  inline-size: 86px;
+}
+
+.bgm-export-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block-start: 6px;
+  border-block-start: 1px dashed #2e3d69;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.bgm-export-status {
+  color: #a7f3d0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+/* 10-track playlist */
+.bgm-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b7c5eb;
+}
+
+.bgm-track-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.bgm-track-row {
+  --row-accent: #38bdf8;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  text-align: start;
+  background: #171e38;
+  border: 2px solid #303e6b;
+  box-shadow: 0 2px 0 #070a15;
+  transition: transform 0.08s ease, border-color 0.1s ease;
+}
+
+.bgm-track-row:hover {
+  background: #202a4f;
+  border-color: var(--row-accent);
+  transform: translateY(-1px);
+}
+
+.bgm-track-row.active {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.16) 0%, #1b2547 100%);
+  border-color: var(--row-accent);
+  box-shadow: 0 3px 0 #060914, inset 3px 0 0 var(--row-accent);
+}
+
+.bgm-row-num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  background: #0d1226;
+  border: 2px solid #3c4c7d;
+  color: var(--row-accent);
+}
+
+.bgm-track-row.playing .bgm-row-num {
+  background: var(--row-accent);
+  border-color: #ffffff;
+  color: #091020;
+}
+
+.bgm-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.bgm-row-title {
+  font-size: 13px;
+  color: #f0f6ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bgm-hot-badge {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  background: #0ea5e9;
+  color: #061322;
+  vertical-align: 1px;
+}
+
+.bgm-secret-badge {
+  display: inline-block;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 800;
+  background: linear-gradient(90deg, #fbbf24 0%, #fb7185 100%);
+  color: #1c0f06;
+}
+
+.bgm-cake-btn {
+  position: relative;
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, #422a0d 0%, #261808 100%);
+  color: #fde68a;
+  animation: cake-glow 2.2s ease-in-out infinite;
+}
+
+.bgm-cake-btn.unlocked {
+  border-color: #fb7185;
+  background: linear-gradient(180deg, #4c1d3d 0%, #2d1226 100%);
+  color: #ffe4e6;
+}
+
+@keyframes cake-glow {
+  0%, 100% { box-shadow: 0 3px 0 #070914, 0 0 6px rgba(251, 191, 36, 0.35); }
+  50% { box-shadow: 0 3px 0 #070914, 0 0 14px rgba(251, 191, 36, 0.78); }
+}
+
+.bgm-track-row.is-secret {
+  grid-column: 1 / -1;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.16) 0%, rgba(251, 86, 120, 0.16) 55%, rgba(56, 189, 248, 0.16) 100%);
+  border-color: #fbbf24;
+}
+
+.bgm-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 30;
+}
+
+.bgm-confetti-bit {
+  position: absolute;
+  top: -10px;
+  inline-size: 8px;
+  block-size: 8px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  animation-name: confetti-drop;
+  animation-timing-function: steps(14);
+  animation-fill-mode: forwards;
+}
+
+@keyframes confetti-drop {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(560px) rotate(360deg); opacity: 0; }
+}
+
+.bgm-row-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bgm-row-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.bgm-row-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bgm-row-genre {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  background: #0d1328;
+  border: 1px solid #374875;
+  color: #bae6fd;
+}
+
+.bgm-row-dur {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: #9aa7cc;
+}
+
+@media (max-width: 780px) {
+  .bgm-deck-top {
+    grid-template-columns: 1fr;
+  }
+  .bgm-track-list {
+    grid-template-columns: 1fr;
+  }
+  .bgm-vol-wrap {
+    margin-inline-start: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #btn-open-bgm.is-playing .bgm-eq i {
+    animation: none;
+    block-size: 8px;
+  }
+  .bgm-cake-btn {
+    animation: none;
+  }
+  .bgm-confetti-layer {
+    display: none;
+  }
+}
